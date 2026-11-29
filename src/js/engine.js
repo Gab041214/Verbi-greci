@@ -236,6 +236,7 @@ function buildPassive(e){
     f.iaor=O.piaor||(e.i&&pst?[fin(stressSyl(strip(e.i)+'ου',lastSyl(e.i))),fin(strip(pst)+'είτε')]:null);
     if(!O.piaor&&pvs&&pvs.length>1&&f.iaor)f.iaor=[f.iaor[0],pvs.map(p=>fin(strip(p)+'είτε')).join(' / ')];
   }
+  if(O.pipres)f.ipres=O.pipres;   /* imperativo presente passivo letto dalla tabella */
   f.m=e.m||null;
   f.ptc=dep&&O.ptc?O.ptc[0]:null;
   return f;

@@ -243,7 +243,6 @@ export function rowsToEntry(rows,title){
     }
   }
   const m=O.__m;delete O.__m;
-  delete O.pipres;
   const cls=inferClass(title,O);
   const entry={forms:[title],cls,gloss:'',O,source:'wiktionary',updated:new Date().toISOString().slice(0,10)};
   if(m)entry.m=m;

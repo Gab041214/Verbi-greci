@@ -71,7 +71,6 @@ export function rowsToEntryEl(rows,title){
     for(const [from,to] of [['pres','ppres'],['impf','pimpf'],['aor','paor'],['subj','psubj'],['iaor','piaor']])if(O[from]&&!O[to]){O[to]=O[from];}
     for(const k of ['pres','impf','aor','subj','iaor','ipres'])delete O[k];
   }
-  delete O.pipres;
   if(A.ptc)O.ptc=A.ptc;
   const cls=inferClass(title,O);
   const entry={forms:[title],cls,gloss:'',O,source:'wiktionary',updated:new Date().toISOString().slice(0,10)};
