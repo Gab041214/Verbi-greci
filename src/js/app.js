@@ -867,16 +867,25 @@ const IP_KEY='vg-ip-done';
 const ipDone=()=>{try{return new Set(JSON.parse(localStorage.getItem(IP_KEY)||'[]'));}catch(_){return new Set();}};
 const ipSave=set=>{try{localStorage.setItem(IP_KEY,JSON.stringify([...set]));}catch(_){}};
 /* verbi salvati da Wiktionary, con voce passiva e senza imperativo presente passivo, non ancora riletti */
-function ipCandidates(){
+function ipCandidates(letter){
   const done=ipDone();
-  return USER.filter(e=>e.source==='wiktionary'&&!e.fromHeadword&&!e.guessed&&!(e.O&&e.O.pipres)&&(String(e.cls||'').startsWith('D')||hasPassive(e))&&!done.has(keyOf(e.forms[0])));
+  return USER.filter(e=>(!letter||keyOf(e.forms[0]).charAt(0)===letter)&&e.source==='wiktionary'&&!e.fromHeadword&&!e.guessed&&!(e.O&&e.O.pipres)&&(String(e.cls||'').startsWith('D')||hasPassive(e))&&!done.has(keyOf(e.forms[0])));
 }
-function ipCount(){const n=ipCandidates().length;$('ip-n').textContent=n?n+(n===1?' verbo da controllare':' verbi da controllare')+' su Wiktionary. Non vengono modificate altre forme: si aggiunge solo l\'imperativo presente passivo, se la tabella ce l\'ha.':'Nessun verbo da controllare.';$('ip-go').disabled=!n;}
+function ipCount(){
+  const all=ipCandidates(),lets={};all.forEach(e=>{const l=keyOf(e.forms[0]).charAt(0);lets[l]=(lets[l]||0)+1;});
+  const sel=$('ip-letter'),cur=sel.value;
+  sel.innerHTML='<option value="">Tutte le lettere ('+all.length+')</option>'+Object.keys(lets).sort((a,b)=>a.localeCompare(b,'el')).map(l=>'<option value="'+l+'">'+l+' ('+lets[l]+')</option>').join('');
+  sel.value=lets[cur]?cur:'';
+  const n=ipCandidates(sel.value).length;
+  $('ip-n').textContent=n?n+(n===1?' verbo da controllare':' verbi da controllare')+' su Wiktionary. Non vengono modificate altre forme: si aggiunge solo l\'imperativo presente passivo, se la tabella ce l\'ha.':'Nessun verbo da controllare.';
+  $('ip-go').disabled=!n;
+}
+$('ip-letter').onchange=ipCount;
 let ipStop=false;
 $('ip-stop').onclick=()=>{ipStop=true;$('ip-stop').disabled=true;};
 $('ip-go').onclick=async()=>{
   ipStop=false;$('ip-go').disabled=true;$('ip-stop').disabled=false;
-  const list=ipCandidates(),done=ipDone();let i=0,add=0,none=0,err=0;
+  const list=ipCandidates($('ip-letter').value),done=ipDone();let i=0,add=0,none=0,err=0;
   $('ip-prog').hidden=false;$('ip-prog').max=Math.max(list.length,1);$('ip-prog').value=0;
   for(const e of list){
     if(ipStop)break;
