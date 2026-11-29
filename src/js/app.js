@@ -493,12 +493,14 @@ function openGloss(e,src){
 function closeGloss(instant){const d=$('gl');if(!d)return;if(instant===true){d.remove();return;}ovlClose();}
 
 /* ---------- archivio ---------- */
-let onlyChk=false;
+let onlyChk=false,onlyTr=false;
 function renderArchive(){
   const k=keyOf($('afilter').value||'');
   const nChk=LIST.filter(e=>marks.count(keyOf(e.forms[0]))>0).length;
   $('achk-n').textContent=nChk?' · '+nChk:'';$('achk').classList.toggle('on',onlyChk);$('achk').setAttribute('aria-pressed',onlyChk);
-  const rows=LIST.filter(e=>(!k||e.keys.some(f=>keyOf(f).startsWith(k))||keyOf(e.gloss).split(/[^\p{L}]+/u).some(w=>w.startsWith(k)))&&(!onlyChk||marks.count(keyOf(e.forms[0]))>0));
+  const nTr=LIST.filter(glossIsEn).length;
+  $('atr-n').textContent=nTr?' · '+nTr:'';$('atr').classList.toggle('on',onlyTr);$('atr').setAttribute('aria-pressed',onlyTr);
+  const rows=LIST.filter(e=>(!k||e.keys.some(f=>keyOf(f).startsWith(k))||keyOf(e.gloss).split(/[^\p{L}]+/u).some(w=>w.startsWith(k)))&&(!onlyChk||marks.count(keyOf(e.forms[0]))>0)&&(!onlyTr||glossIsEn(e)));
   const shown=rows.slice(0,300);
   $('alist').innerHTML=shown.map((e,i)=>`<div class="sw" data-i="${i}">${e._origin==='user'?'<button type="button" class="sw-del">Elimina</button>':''}<div class="item" data-l="${esc(e.lemma)}"><span><b lang="el">${esc(e.display)}</b><em>${esc(e.gloss)}</em>${glossIsEn(e)?EN_TAG:''}</span><span class="rt"><span class="badge ${e._origin==='user'?'user':''}">${esc(e._origin==='user'?(e.edited?'corretto':SRC[e.source]||'mio'):SRC[e._origin])}</span><button type="button" class="dotbtn${marks.count(keyOf(e.forms[0]))?' on':''}" aria-label="Controllo del verbo" aria-haspopup="true"><i></i></button></span></div></div>`).join('')+(rows.length>300?`<p class="mute">Mostrati i primi 300 di ${rows.length}: affina il filtro.</p>`:'');
   const W=96;
@@ -616,7 +618,7 @@ function reportHtml(r){
   const miss=(r.missing||[]);
   const rd=r.redirect?`<p class="ok">«${esc(r.redirect.from)}» rimanda a «${esc(r.redirect.to)}»: ecco la coniugazione di ${esc(r.redirect.to)}.</p>`:'';
   const rep=rd+((r.repairs&&r.repairs.length)?`<p class="warn">Forme corrette per caratteri non greci (controllale): ${esc(r.repairs.join('; '))}</p>`:'');
-  const elN=r.el?'<p class="warn">Tabella letta dalla Wiktionary greca: la traduzione è quella inglese, sostituiscila con l\'italiano. L\'aoristo ha il pallino «da controllare».</p>':'';
+  const elN=r.el?'<p class="warn">Tabella letta dalla Wiktionary greca: la traduzione è quella inglese, sostituiscila con l\'italiano. L\'aoristo ha il pallino «da controllare».</p>'+(r.activeComputed?'<p class="warn">La tabella greca contiene solo forme passive: sono salvate come voce passiva. La voce attiva è calcolata con le regole: controllala.</p>':''):'';
   return rep+elN+(miss.length?`<p class="warn">Dati non trovati nella tabella (verranno calcolati con le regole): ${esc(miss.join(', '))}</p>`:'<p class="ok">Tabella letta completamente.</p>');
 }
 function rescue(el,verb){
@@ -1089,6 +1091,7 @@ $('clr').onclick=async()=>{
 };
 $('afilter').oninput=renderArchive;
 $('achk').onclick=()=>{onlyChk=!onlyChk;renderArchive();};
+$('atr').onclick=()=>{onlyTr=!onlyTr;renderArchive();};
 
 /* ---------- navigazione ---------- */
 const EXAMPLES=['γράφω','αγαπώ','θεωρώ','έρχομαι','κοιμάμαι','γεννιέμαι','ασχολούμαι','είμαι'];
