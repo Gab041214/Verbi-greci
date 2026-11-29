@@ -1,6 +1,15 @@
 /* Verbo senza tabella su Wiktionary: forme calcolate con le regole, correggendo aoristo e participio
    con quanto scritto nella riga del lemma (past / ppp). */
 import {guessEntry,conjugate,strip,finalizeEntry} from './engine.js';
+/* il passato scritto nella riga del lemma deve avere una desinenza possibile per quel verbo (αβανεύω con «past αβάνιασα», copiato dal sinonimo αβανιάζω, no) */
+const PAST_END=[[/ευω$/,/(ευσα|εψα)$/],[/ιζω$/,/(ισα|ιξα|ιστηκα)$/],[/αζω$/,/(ασα|αξα)$/],[/ωνω$/,/(ωσα)$/]];
+const plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+export function pastCompatible(title,past){
+  const t=plain(title),p=plain(past);
+  const r=PAST_END.find(([te])=>te.test(plain(title)));
+  if(!r)return true;
+  return String(past).split(/\s*\/\s*/).every(x=>r[1].test(plain(x)));
+}
 export function fromHeadword(entry,cls){
   const h=entry.fromHeadword||{};
   const g=guessEntry(entry.forms[0],cls);
@@ -8,6 +17,10 @@ export function fromHeadword(entry,cls){
   const e={...g,gloss:entry.gloss||'',gloss_en:entry.gloss_en,source:'wiktionary',updated:entry.updated,O:{...(g.O||{})}};
   delete e.guessed;
   const notes=[];
+  if(h.past&&!pastCompatible(entry.forms[0],h.past)){
+    notes.push('la riga del lemma dà il passato «'+h.past+'», incompatibile con la desinenza di '+entry.forms[0]+': ignorato, aoristo calcolato con le regole (controllalo)');
+    h.past=null;
+  }
   if(h.past&&!e.cls.startsWith('D')){
     const aor0=t=>{try{const v=conjugate(t).find(x=>x.id==='act');return v&&v.raw.aor&&v.raw.aor[0].split(' / ')[0];}catch(_){return null;}};
     if(aor0(e)===h.past)notes.push('aoristo confermato dalla riga del lemma');
@@ -17,14 +30,6 @@ export function fromHeadword(entry,cls){
       if(ok){e.a=ok;notes.push('aoristo corretto con la riga del lemma');}
       else notes.push('aoristo '+h.past+' non riproducibile con le regole: correggilo a mano');
     }
-  }
-  /* deponente: l'aoristo della riga del lemma (-ηκα) dà il tema passivo (καταριέμαι → καταράστηκα) */
-  const dp=e.cls.startsWith('D')&&(h.pasts||[h.past]).find(x=>/ηκα$/.test(x||''));
-  if(dp){
-    const t=finalizeEntry({...e,p:strip(dp).replace(/ηκα$/,''),O:{}});
-    const v=conjugate(t).find(x=>x.id==='pass');
-    if(v&&v.raw.aor&&v.raw.aor[0].split(' / ').includes(dp)){e.p=t.p;notes.push('aoristo preso dalla riga del lemma');}
-    else notes.push('aoristo '+dp+' non riproducibile con le regole: correggilo a mano');
   }
   if(h.ppp)e.m=h.ppp;
   /* voce passiva: la riga del lemma dà la forma «passive X»; se le regole non la producono, non invento una passiva sbagliata */

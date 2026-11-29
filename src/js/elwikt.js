@@ -53,6 +53,19 @@ export function rowsToEntryEl(rows,title){
   };
   take(A,false);take(P,true);
   if(!O.pres&&!O.ppres)return null;
+  /* lemma in -ω ma «voce attiva» con forme in -μαι: la tabella è in realtà tutta passiva (la pagina non distingue le voci).
+     Nessun dato va perso: le forme diventano la voce passiva, l'attiva la calcolano le regole dal lemma */
+  const misPass=!passTitle&&O.pres&&/(ομαι|άμαι|ιέμαι|ούμαι)$/.test(String(O.pres[0]||'').replace(/[\s,(/].*$/,''));
+  if(misPass){
+    const m={pres:'ppres',impf:'pimpf',aor:'paor',subj:'psubj',iaor:'piaor',ipres:'pipres'};
+    for(const [from,to] of Object.entries(m)){if(O[from]){O[to]=O[from];delete O[from];}}
+    const two=(O.ppres[1]||'').split(' / ')[0];
+    const cls=/(ώ|άω)$/.test(title)?(/άσαι$/.test(two)?'B1':/είσαι$/.test(two)?'B2':'A'):'A';
+    const entry={forms:[title],cls,gloss:'',O,source:'wiktionary',updated:new Date().toISOString().slice(0,10)};
+    if(A.ptc)O.ptc=A.ptc;
+    const found=['ppres','pimpf','paor','psubj','piaor','ptc'].filter(k=>O[k]);
+    return {entry,report:{found:[...found,'passivo'],missing:report.missing,el:true,activeComputed:true}};
+  }
   if(passTitle){   // verbo deponente: la tabella è tutta passiva
     for(const [from,to] of [['pres','ppres'],['impf','pimpf'],['aor','paor'],['subj','psubj'],['iaor','piaor']])if(O[from]&&!O[to]){O[to]=O[from];}
     for(const k of ['pres','impf','aor','subj','iaor','ipres'])delete O[k];
@@ -76,22 +89,6 @@ export async function fetchElEntry(title,f=fetch){
     const j=await r.json();if(j.error||!j.parse)return null;
     return rowsToEntryEl(htmlToRows(j.parse.text),title);
   }catch(_){return null;}
-}
-
-/* testo diagnostico della pagina greca: titoli, esito della lettura e righe delle tabelle */
-export async function fetchElDiag(title,f=fetch){
-  const out=['--- el.wiktionary: '+title];
-  try{
-    const u=EL_API+'?'+new URLSearchParams({format:'json',formatversion:'2',origin:'*',action:'parse',page:title,prop:'text',redirects:'1'});
-    const r=await f(u);if(!r.ok)throw new Error('risposta '+r.status);
-    const j=await r.json();if(j.error||!j.parse)throw new Error((j.error&&j.error.info)||'pagina non trovata');
-    const html=j.parse.text,rows=htmlToRows(html);
-    out.push('lunghezza pagina: '+html.length+' · tabelle: '+(html.match(/<table/gi)||[]).length+' · righe: '+rows.length);
-    out.push('tabella letta: '+(rowsToEntryEl(rows,title)?'sì':'no'));
-    out.push('titoli: '+[...html.matchAll(/<h[2-6][^>]*id="([^"]*)"/g)].map(m=>m[1]).join(', '));
-    rows.slice(0,70).forEach(x=>out.push(x.join(' | ').slice(0,200)));
-  }catch(e){out.push('non scaricata: '+(e&&e.message||'errore'));}
-  return out.join('\n');
 }
 
 /* come fetchVerb, ma se en.wiktionary non ha la tabella prova quella greca; la traduzione resta quella inglese */
