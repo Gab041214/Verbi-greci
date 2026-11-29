@@ -2,6 +2,7 @@
    Le colonne non sono fisse (la prima riga di ogni gruppo ha una cella in più): le forme si riconoscono dal prefisso
    «θα» (futuro) che le separa, contando le celle a ritroso. */
 import {htmlToRows,cleanCell,inferClass,fetchVerb,htmlText} from './wiktionary.js';
+import {fromHeadword} from './headword.js';
 
 const EL_API='https://el.wiktionary.org/w/api.php';
 const PERSON=/^([αβγ])['’ʹ]\s*(ενικ|πληθ)/i;
@@ -102,11 +103,20 @@ async function elPage(title,f){
 
 /* scarica la pagina dalla Wiktionary greca: {entry,report} oppure null */
 export async function fetchElEntry(title,f=fetch){
+  const page=await elPage(title,f);
+  if(!page)return null;
   try{
-    const u=EL_API+'?'+new URLSearchParams({format:'json',formatversion:'2',origin:'*',action:'parse',page:title,prop:'text',redirects:'1'});
-    const r=await f(u);if(!r.ok)return null;
-    const j=await r.json();if(j.error||!j.parse)return null;
-    return rowsToEntryEl(htmlToRows(j.parse.text),title);
+    const r=rowsToEntryEl(htmlToRows(page),title);
+    /* tabella tutta passiva sotto un lemma in -ω: la voce attiva (radici dell'aoristo ecc.) viene dalle regole e dalla riga del verbo; le forme della tabella restano com'erano */
+    if(r&&r.report.activeComputed){
+      try{
+        const base=fromHeadword({forms:[title],fromHeadword:elHeadword(page)||{},gloss:''},r.entry.cls).entry;
+        base.O={...base.O,...r.entry.O};
+        base.source='wiktionary';base.updated=r.entry.updated;
+        r.entry=base;
+      }catch(_){}
+    }
+    return r;
   }catch(_){return null;}
 }
 
