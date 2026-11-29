@@ -77,6 +77,11 @@
       <hr class="trsep">
       <p class="lbl">Dettagli di un singolo verbo</p>
       <div class="row wrapbtn nowrap"><input id="bd1" class="full" lang="el" placeholder="Scrivi il verbo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="bd1go" class="btn">Copia</button></div>
+      <hr class="trsep">
+      <p class="lbl">Imperativi passivi mancanti</p>
+      <p class="mute" id="ip-n"></p>
+      <div class="row wrapbtn nowrap"><button type="button" id="ip-go" class="btn pri">Completa</button><button type="button" id="ip-stop" class="btn" disabled>Ferma</button></div>
+      <progress id="ip-prog" value="0" max="1" hidden></progress><div id="ip-log" class="mute"></div>
     </details>
   <div class="row wrapbtn rowend"><button type="button" id="brules" class="btn pri" hidden>Importa con le regole</button><button type="button" class="btn" data-close>Chiudi</button></div></div></div>
 <div class="ovl" id="ov-tr" hidden><div class="pop" role="dialog" aria-modal="true" aria-label="Traduzioni da rivedere"><h3>Traduzioni da rivedere</h3>
