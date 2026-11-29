@@ -32,6 +32,17 @@ export function fromHeadword(entry,cls){
     }
   }
   if(h.ppp)e.m=h.ppp;
+  /* passato passivo scritto nella riga del lemma («p-past» / «π.αόρ.»): lo uso se le regole sanno riprodurlo, altrimenti avviso */
+  const pm=h.ppast&&!e.cls.startsWith('D')&&String(h.ppast).match(/^(.+)ηκα$/);
+  if(pm){
+    const paor0=t=>{try{const v=conjugate(finalizeEntry({...t,O:{...(t.O||{})}})).find(x=>x.id==='pass');return v&&v.raw.aor&&v.raw.aor[0].split(' / ')[0];}catch(_){return null;}};
+    if(paor0(e)===h.ppast)notes.push('aoristo passivo confermato dalla riga del lemma');
+    else{
+      const old=e.p;e.p=pm[1];
+      if(paor0(e)===h.ppast)notes.push('aoristo passivo corretto con la riga del lemma');
+      else{e.p=old;notes.push('aoristo passivo '+h.ppast+' non riproducibile con le regole: correggilo a mano');}
+    }
+  }
   /* voce passiva: la riga del lemma dà la forma «passive X»; se le regole non la producono, non invento una passiva sbagliata */
   const pps=(h.passives&&h.passives.length?h.passives:(h.passive?[h.passive]:[]));
   if(pps.length&&!e.cls.startsWith('D')&&e.cls!=='X'){

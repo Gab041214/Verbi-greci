@@ -322,7 +322,8 @@ export function headwordInfo(sec){
   const pastAll=g(/(?:simple past|past)\s+([α-ωά-ώ]+(?:\s*\/\s*[α-ωά-ώ]+)*)/),ppp=g(/ppp\s+([α-ωά-ώ]+)/),passiveAll=g(/passive\s+([α-ωά-ώ]+(?:\s*\/\s*[α-ωά-ώ]+)*)/);
   const passives=passiveAll?passiveAll.split(/\s*\/\s*/):[],passive=passives[0]||'';
   const pasts=pastAll?pastAll.split(/\s*\/\s*/):[],past=pasts[0]||'';
-  return past||ppp?{past,pasts,ppp,passive,passives}:null;
+  const ppastAll=g(/p[-‑‐]past\s+([α-ωά-ώ]+(?:\s*\/\s*[α-ωά-ώ]+)*)/),ppast=ppastAll?ppastAll.split(/\s*\/\s*/)[0]:'';
+  return past||ppp||ppast?{past,pasts,ppp,passive,passives,ppast}:null;
 }
 function parseGreekVerbHtml0(html,title){
   const sec=greekSection(html);

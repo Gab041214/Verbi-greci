@@ -1,7 +1,7 @@
 /* Tabella di coniugazione della Wiktionary greca (el.wiktionary.org), usata quando en.wiktionary non ha la tabella.
    Le colonne non sono fisse (la prima riga di ogni gruppo ha una cella in più): le forme si riconoscono dal prefisso
    «θα» (futuro) che le separa, contando le celle a ritroso. */
-import {htmlToRows,cleanCell,inferClass,fetchVerb} from './wiktionary.js';
+import {htmlToRows,cleanCell,inferClass,fetchVerb,htmlText} from './wiktionary.js';
 
 const EL_API='https://el.wiktionary.org/w/api.php';
 const PERSON=/^([αβγ])['’ʹ]\s*(ενικ|πληθ)/i;
@@ -81,6 +81,25 @@ export function rowsToEntryEl(rows,title){
   return {entry,report};
 }
 
+/* riga del verbo della Wiktionary greca: «αγκουσεύω, αόρ.: αγκούσεψα, παθ.φωνή: αγκουσεύομαι, π.αόρ.: αγκουσεύτηκα, μτχ.π.π.: αγκουσεμένος» */
+export function elHeadword(html){
+  const t=htmlText(html).replace(/\s+/g,' ');
+  const W='([α-ωά-ώ]+(?:\\s*[,/]\\s*[α-ωά-ώ]+)*)';
+  const g=re=>{const m=t.match(new RegExp(re.replace('W',W)));return m?m[1].split(/\s*[,/]\s*/):[];};
+  const pasts=g('αόρ\\.:\\s*W'),passives=g('παθ\\.\\s*φωνή:\\s*W'),pp=g('π\\.\\s*αόρ\\.:\\s*W'),ppp=g('μτχ\\.\\s*π\\.\\s*π\\.:\\s*W');
+  if(!pasts.length&&!passives.length&&!pp.length&&!ppp.length)return null;
+  return {past:pasts[0]||'',pasts,passive:passives[0]||'',passives,ppast:pp[0]||'',ppp:ppp[0]||''};
+}
+/* pagina greca grezza (HTML) o null */
+async function elPage(title,f){
+  try{
+    const u=EL_API+'?'+new URLSearchParams({format:'json',formatversion:'2',origin:'*',action:'parse',page:title,prop:'text',redirects:'1'});
+    const r=await f(u);if(!r.ok)return null;
+    const j=await r.json();if(j.error||!j.parse)return null;
+    return j.parse.text;
+  }catch(_){return null;}
+}
+
 /* scarica la pagina dalla Wiktionary greca: {entry,report} oppure null */
 export async function fetchElEntry(title,f=fetch){
   try{
@@ -100,7 +119,14 @@ export async function fetchVerbFull(title,f=fetch){
   const bad=!!(en&&en.report.repairs&&en.report.repairs.length);
   if(en&&!en.entry.fromHeadword&&!bad)return en;
   const el=await fetchElEntry(title,f);
-  if(!el){if(err)throw err;return en;}
+  if(!el){
+    /* nessuna tabella nemmeno sulla Wiktionary greca: ne leggo almeno la riga del verbo (aoristo, passiva, participio) e la unisco a quella inglese */
+    if(en&&en.entry&&en.entry.fromHeadword){
+      const page=await elPage(title,f),hw=page&&elHeadword(page);
+      if(hw){const h=en.entry.fromHeadword;for(const k of Object.keys(hw)){const v=hw[k];if(Array.isArray(v)?(v.length&&!(h[k]&&h[k].length)):(v&&!h[k]))h[k]=v;}}
+    }
+    if(err)throw err;return en;
+  }
   if(en&&en.entry){const g=en.entry.gloss_en||en.entry.gloss;if(g){el.entry.gloss=g;el.entry.gloss_en=g;}}
   return el;
 }
