@@ -852,7 +852,7 @@ $('bd-filter').onchange=bdRender;$('bd-letter').onchange=bdRender;
 $('bd-list').addEventListener('change',ev=>{const c=ev.target;if(!c.dataset||!c.dataset.v)return;c.checked?bdSel.add(c.dataset.v):bdSel.delete(c.dataset.v);bdCount();});
 $('bd-all').onclick=()=>{$('bd-list').querySelectorAll('input').forEach(c=>{c.checked=true;bdSel.add(c.dataset.v);});bdCount();};
 $('bd-none').onclick=()=>{$('bd-list').querySelectorAll('input').forEach(c=>{c.checked=false;bdSel.delete(c.dataset.v);});bdCount();};
-$('bdiagbox').addEventListener('toggle',()=>{if($('bdiagbox').open)bdRender();});
+$('bdiagbox').addEventListener('toggle',()=>{if($('bdiagbox').open){bdRender();ipCount();}});
 $('bdiag').onclick=async()=>{
   const s=bdAll().filter(p=>bdSel.has(p.t));if(!s.length)return;
   $('bdiag').disabled=true;
@@ -861,6 +861,44 @@ $('bdiag').onclick=async()=>{
   const t=parts.join('\n\n');
   try{await navigator.clipboard.writeText(t);toast('Dettagli copiati ('+s.length+' verbi)');}catch(_){$('bprob').hidden=false;$('bprob-list').textContent=t;toast('Seleziona e copia');}
   $('bdiag').textContent='Copia dettagli';bdCount();
+};
+/* ---------- Diagnostica: completa gli imperativi presenti passivi che l'importazione aveva scartato ---------- */
+const IP_KEY='vg-ip-done';
+const ipDone=()=>{try{return new Set(JSON.parse(localStorage.getItem(IP_KEY)||'[]'));}catch(_){return new Set();}};
+const ipSave=set=>{try{localStorage.setItem(IP_KEY,JSON.stringify([...set]));}catch(_){}};
+/* verbi salvati da Wiktionary, con voce passiva e senza imperativo presente passivo, non ancora riletti */
+function ipCandidates(){
+  const done=ipDone();
+  return USER.filter(e=>e.source==='wiktionary'&&!e.fromHeadword&&!e.guessed&&!(e.O&&e.O.pipres)&&(String(e.cls||'').startsWith('D')||hasPassive(e))&&!done.has(keyOf(e.forms[0])));
+}
+function ipCount(){const n=ipCandidates().length;$('ip-n').textContent=n?n+(n===1?' verbo da controllare':' verbi da controllare')+' su Wiktionary. Non vengono modificate altre forme: si aggiunge solo l\'imperativo presente passivo, se la tabella ce l\'ha.':'Nessun verbo da controllare.';$('ip-go').disabled=!n;}
+let ipStop=false;
+$('ip-stop').onclick=()=>{ipStop=true;$('ip-stop').disabled=true;};
+$('ip-go').onclick=async()=>{
+  ipStop=false;$('ip-go').disabled=true;$('ip-stop').disabled=false;
+  const list=ipCandidates(),done=ipDone();let i=0,add=0,none=0,err=0;
+  $('ip-prog').hidden=false;$('ip-prog').max=Math.max(list.length,1);$('ip-prog').value=0;
+  for(const e of list){
+    if(ipStop)break;
+    $('ip-prog').value=++i;$('ip-log').textContent='Letti '+i+' di '+list.length+' · aggiunti '+add+' · senza imperativo '+none+' · errori '+err+' — '+e.lemma;
+    try{
+      const fv=await fetchVerbFull(e.forms[0]);
+      const p=fv&&!fv.entry.fromHeadword&&fv.entry.O&&fv.entry.O.pipres;
+      if(p&&p.some(x=>x&&x!=='—')){
+        const cur=USER.find(u=>keyOf(u.forms[0])===keyOf(e.forms[0]));
+        if(cur&&!(cur.O&&cur.O.pipres)){
+          const ne=JSON.parse(JSON.stringify(cur));ne.O=ne.O||{};ne.O.pipres=p;
+          await saveUser(ne,{});add++;
+        }
+      }else none++;
+      done.add(keyOf(e.forms[0]));
+    }catch(_){err++;}
+    if(i%20===0)ipSave(done);
+    await sleep(150);
+  }
+  ipSave(done);
+  $('ip-log').textContent=(ipStop?'Interrotto. ':'Finito. ')+'Letti '+i+' · aggiunti '+add+' · senza imperativo '+none+' · errori '+err+(err?' (gli errori si riprovano al prossimo avvio)':'');
+  $('ip-stop').disabled=true;$('ip-prog').hidden=true;ipCount();if(add)renderArchive();
 };
 $('bd1go').onclick=async()=>{
   const t=$('bd1').value.trim();if(!t)return;
