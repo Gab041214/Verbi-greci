@@ -10,6 +10,18 @@ export function pastCompatible(title,past){
   if(!r)return true;
   return String(past).split(/\s*\/\s*/).every(x=>r[1].test(plain(x)));
 }
+/* classe B1/B2 di un verbo in -ώ/-άω senza tabella, solo se è CERTA:
+   - lemma in -άω → B1 (modello αγαπάω);
+   - passivo in -ούμαι dello stesso verbo (nella riga del lemma o tra le pagine note) → B2 (modello θεωρούμαι).
+   Il passivo in -ιέμαι NON basta (μισώ è B2 e ha anche μισιέμαι); gli altri casi: null, la classe si chiede. */
+export function sureClass(title,passives=[]){
+  const t=plain(title);
+  if(/αω$/.test(t))return {cls:'B1',why:'lemma in -άω (come αγαπάω)'};
+  if(!/ω$/.test(t)||/ποιω$/.test(t)||!/ώ$/.test(String(title).trim().toLowerCase()))return null;
+  const stem=t.slice(0,-1);
+  const p=[].concat(passives||[]).find(x=>plain(x)===stem+'ουμαι');
+  return p?{cls:'B2',why:'passivo '+p+' (come θεωρούμαι)'}:null;
+}
 export function fromHeadword(entry,cls){
   const h=entry.fromHeadword||{};
   const g=guessEntry(entry.forms[0],cls);
