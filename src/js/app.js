@@ -3,7 +3,7 @@ import {cascadeForms} from './cascade.js';
 import {LEXICON} from './lexicon.js';
 import * as store from './store.js';
 import {fetchVerb,lookupForm,listVerbs,parsePastedText,fetchDiag} from './wiktionary.js';
-import {fromHeadword} from './headword.js';
+import {fromHeadword,sureClass} from './headword.js';
 import {fetchVerbFull,fetchElEntry} from './elwikt.js';
 import {isPassTitle,activeCandidates,passiveCandidates,lacksPassive,withPassive,withoutPassive,hasPassive} from './passive.js';
 import {splitPrefix,splitAna,deriveEntry} from './derive.js';
@@ -244,12 +244,21 @@ async function tryDerive(title,wik,web=true){
   }
   return {entry:d,report:{found:[],missing:[],derived:{extra,from:base.lemma,prefix:sp.prefix,noPass:/ομαι$/.test(title)&&!d.O.ppres&&!d.cls.startsWith('D')}}};
 }
+/* classe certa (vedi sureClass): passivo in -ούμαι dalla riga del lemma o già noto (archivio, elenco letto) */
+function sureClassOf(t,h){
+  const ps=[...(h&&h.passives&&h.passives.length?h.passives:(h&&h.passive?[h.passive]:[]))];
+  const c=passiveCandidates(t,'B2')[0];
+  if(c&&/ούμαι$/.test(c)&&(INDEX.has(keyOf(c))||PROB.some(x=>keyOf(x.t)===keyOf(c))||bulkSeen.has(keyOf(c))))ps.push(c);
+  return sureClass(t,ps);
+}
 async function resolveHeadword(el,entry){
   const ev=await fetchElEntry(entry.forms[0]);
   if(ev){const g=entry.gloss_en||entry.gloss;if(g){ev.entry.gloss=g;ev.entry.gloss_en=g;}showPreview(el,ev.entry,ev.report);return;}
   const dv=await tryDerive(entry.forms[0],entry);
   if(dv){showPreview(el,dv.entry,dv.report);return;}
-  const done=cls=>{const r=fromHeadword(entry,cls);showPreview(el,r.entry,{found:[],missing:[],noTable:true,notes:r.notes});};
+  const done=(cls,why)=>{const r=fromHeadword(entry,cls);showPreview(el,r.entry,{found:[],missing:[],noTable:true,notes:(why?['classe '+cls+' certa: '+why]:[]).concat(r.notes||[])});};
+  const sc=sureClassOf(entry.forms[0],entry.fromHeadword);
+  if(sc){done(sc.cls,sc.why);return;}
   if(needsClass(entry.forms[0]))askClass(el,entry.forms[0],done,'la pagina non ha la tabella di coniugazione');else done();
 }
 /* forma passiva cercata (es. χορεύομαι) di un verbo che nell'archivio non ha la voce passiva: offro di aggiungerla */
@@ -714,7 +723,7 @@ const bulkLog=(done,skipped,t)=>{$('blog').textContent=`Importati ${done} · gi�
 function bulkProblems(){
   $('bprob').hidden=!PROB.length;if($('bdiagbox').open)bdRender();
   $('bprob-list').textContent=PROB.map(p=>p.t+' — '+p.why).join('\n');
-  const n=rulesEligible().filter(p=>isPassTitle(p.t)||RULES_END.test(p.t)||splitAna(p.t).some(c=>INDEX.has(keyOf(c.rest)))).length;$('brules').hidden=!n;$('brules').textContent='Importa con le regole ('+n+')';
+  const n=rulesEligible().filter(p=>isPassTitle(p.t)||RULES_END.test(p.t)||sureClassOf(p.t)||splitAna(p.t).some(c=>INDEX.has(keyOf(c.rest)))).length;$('brules').hidden=!n;$('brules').textContent='Importa con le regole ('+n+')';
 }
 /* forma passiva trovata (χορεύομαι): la aggiungo al verbo attivo che è già nell'archivio. 'defer' = l'attivo non c'è ancora, riprovo alla fine */
 async function bulkPassive(t,final){
@@ -931,7 +940,7 @@ function isDeponent(t){
   return !acts.some(a=>INDEX.has(keyOf(a))||listed.has(keyOf(a)));
 }
 const DEP_REG=/(ίζομαι|άζομαι|εύομαι|ώνομαι|[^ούιέά]ομαι)$/;
-function rulesEligible(){return PROB.filter(p=>/^pagina senza tabella/.test(p.why)&&!INDEX.has(keyOf(p.t))&&(isPassTitle(p.t)?isDeponent(p.t):(RULES_END.test(p.t)||splitAna(p.t).length)));}
+function rulesEligible(){return PROB.filter(p=>/^pagina senza tabella/.test(p.why)&&!INDEX.has(keyOf(p.t))&&(isPassTitle(p.t)?isDeponent(p.t):(RULES_END.test(p.t)||sureClassOf(p.t)||splitAna(p.t).length)));}
 const aorOf=(e,voice)=>{try{const v=conjugate(e).find(x=>x.id===voice);const c=v&&[].concat(...Object.values(v.cards)).find(x=>x.id==='aor');return c&&c.forms?c.forms[0]:'';}catch(_){return '';}};
 let rlRows=[],rlBusy=false;
 /* possibili prefissi: l'aumento dell'aoristo è da controllare, quindi non preselezionati */
@@ -950,8 +959,9 @@ async function rlOpen(){
       /* con prefisso ανα-: prima provo a ricavarlo dal verbo semplice (calco) */
       const dep=isPassTitle(t);
       const dv=!dep&&splitAna(t).length?await tryDerive(t,fv.entry,true):null;
-      if(!dep&&!dv&&!RULES_END.test(t)){rlSkip.push(t);continue;}
-      const r=dv?{entry:dv.entry}:fromHeadword(fv.entry);
+      const sc=!dep&&!dv?sureClassOf(t,fv.entry.fromHeadword):null;
+      if(!dep&&!dv&&!sc&&!RULES_END.test(t)){rlSkip.push(t);continue;}
+      const r=dv?{entry:dv.entry}:fromHeadword(fv.entry,sc&&sc.cls);
       const ent=finalizeEntry(r.entry);
       const pf=dep?null:passiveCandidates(t,ent.cls)[0];
       /* le regole danno di norma anche la passiva: preparo le due varianti, con e senza */
