@@ -497,7 +497,7 @@ function openGloss(e,src){
     closeGloss();toast('Traduzione salvata');
     show(BYID.get(keyOf(saved.forms[0])),show.voice);
   };
-  setTimeout(()=>{const i=$('gl-i');i&&i.focus();i&&i.select();},30);
+  setTimeout(()=>{const i=$('gl-i');if(!i)return;i.focus();const n=i.value.length;try{i.setSelectionRange(n,n);}catch(_){}},30);   // niente selezione automatica: su iPhone i manici coprono la gomma
 }
 function closeGloss(instant){const d=$('gl');if(!d)return;if(instant===true){d.remove();return;}ovlClose();}
 
